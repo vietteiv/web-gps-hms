@@ -1,131 +1,135 @@
-"use client";
+import Link from "next/link";
 
-import { FormEvent, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { login } from "./actions";
 
-export default function LoginPage() {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [message, setMessage] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
+import { redirectAuthenticatedUser } from "@/lib/supabase/auth";
 
-  async function handleSubmit(
-    event: FormEvent<HTMLFormElement>,
-  ) {
-    event.preventDefault();
+type LoginPageProps = {
+  searchParams: Promise<{
+    error?: string;
+    success?: string;
+  }>;
+};
 
-    setMessage("");
-    setIsSubmitting(true);
+const errorMessages: Record<string, string> = {
+  "missing-fields": "Vui lòng nhập đầy đủ email và mật khẩu.",
+  "invalid-credentials": "Email hoặc mật khẩu không chính xác.",
+  "login-required": "Vui lòng đăng nhập để tiếp tục.",
+  "account-disabled":
+    "Tài khoản của bạn đã bị vô hiệu hóa. Vui lòng liên hệ quản trị viên.",
+  "profile-not-found":
+    "Không tìm thấy hồ sơ tài khoản. Vui lòng liên hệ quản trị viên.",
+};
 
-    const supabase = createClient();
+const successMessages: Record<string, string> = {
+  "account-completed":
+    "Tài khoản đã được hoàn tất. Bạn có thể đăng nhập bằng mật khẩu mới.",
+  "logged-out": "Bạn đã đăng xuất thành công.",
+};
 
-    const { data, error } =
-      await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
+export default async function LoginPage({
+  searchParams,
+}: LoginPageProps) {
+  await redirectAuthenticatedUser();
 
-    if (error) {
-      setMessage(error.message);
-      setIsSubmitting(false);
-      return;
-    }
+  const params = await searchParams;
 
-    const userId = data.user?.id;
+  const errorMessage = params.error
+    ? errorMessages[params.error]
+    : undefined;
 
-    if (!userId) {
-      setMessage("Không tìm thấy thông tin user.");
-      setIsSubmitting(false);
-      return;
-    }
-
-    const { data: profile, error: profileError } =
-      await supabase
-        .from("users")
-        .select("full_name, role, is_active")
-        .eq("id", userId)
-        .single();
-
-    if (profileError) {
-      setMessage(profileError.message);
-      setIsSubmitting(false);
-      return;
-    }
-
-    if (!profile.is_active) {
-      await supabase.auth.signOut();
-
-      setMessage("Tài khoản đã bị vô hiệu hóa.");
-      setIsSubmitting(false);
-      return;
-    }
-
-    setMessage(
-      `Đăng nhập thành công: ${profile.full_name} — ${profile.role}`,
-    );
-
-    setIsSubmitting(false);
-  }
+  const successMessage = params.success
+    ? successMessages[params.success]
+    : undefined;
 
   return (
-    <main>
-      <section aria-labelledby="login-title">
-        <header>
-          <h2 id="login-title">Đăng nhập Admin</h2>
+    <main className="flex min-h-screen items-center justify-center bg-gray-50 px-4 py-12">
+      <section className="w-full max-w-md rounded-xl border border-gray-200 bg-white p-8 shadow-sm">
+        <div className="mb-8">
+          <h1 className="text-3xl font-bold text-gray-900">
+            Đăng nhập
+          </h1>
 
-          <p>
-            Kiểm tra Supabase Auth và quyền Admin.
+          <p className="mt-2 text-sm text-gray-600">
+            Đăng nhập để truy cập hệ thống chấm công GPS.
           </p>
-        </header>
+        </div>
 
-        <form onSubmit={handleSubmit}>
+        {errorMessage && (
+          <div
+            role="alert"
+            className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+          >
+            {errorMessage}
+          </div>
+        )}
+
+        {successMessage && (
+          <div
+            role="status"
+            className="mb-6 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700"
+          >
+            {successMessage}
+          </div>
+        )}
+
+        <form action={login} className="space-y-5">
           <div>
-            <label htmlFor="email">Email</label>
+            <label
+              htmlFor="email"
+              className="mb-2 block text-sm font-medium text-gray-900"
+            >
+              Email
+            </label>
 
             <input
               id="email"
               name="email"
               type="email"
               autoComplete="email"
-              value={email}
-              onChange={(event) =>
-                setEmail(event.target.value)
-              }
               required
+              maxLength={254}
+              placeholder="example@email.com"
+              className="w-full rounded-lg border border-gray-300 px-4 py-3 text-gray-900 outline-none transition focus:border-black focus:ring-1 focus:ring-black"
             />
           </div>
 
           <div>
-            <label htmlFor="password">Password</label>
+            <label
+              htmlFor="password"
+              className="mb-2 block text-sm font-medium text-gray-900"
+            >
+              Mật khẩu
+            </label>
 
             <input
               id="password"
               name="password"
               type="password"
               autoComplete="current-password"
-              value={password}
-              onChange={(event) =>
-                setPassword(event.target.value)
-              }
               required
+              minLength={8}
+              className="w-full rounded-lg border border-gray-300 px-4 py-3 text-gray-900 outline-none transition focus:border-black focus:ring-1 focus:ring-black"
             />
           </div>
 
           <button
             type="submit"
-            disabled={isSubmitting}
+            className="w-full rounded-lg bg-black px-4 py-3 font-medium text-white transition hover:bg-gray-800"
           >
-            {isSubmitting
-              ? "Đang đăng nhập..."
-              : "Đăng nhập"}
+            Đăng nhập
           </button>
         </form>
 
-        {message && (
-          <p role="status">
-            {message}
-          </p>
-        )}
+        <p className="mt-6 text-center text-sm text-gray-600">
+          Chưa có tài khoản?{" "}
+          <Link
+            href="/register"
+            className="font-medium text-black underline-offset-4 hover:underline"
+          >
+            Đăng ký
+          </Link>
+        </p>
       </section>
     </main>
   );
